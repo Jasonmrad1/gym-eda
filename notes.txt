@@ -1,0 +1,156 @@
+data visualization start with heatmap
+then see what to explore 
+| Situation              | Best Plot           | What It Shows                     | When to Use It                         |
+| ---------------------- | ------------------- | --------------------------------- | -------------------------------------- |
+| 1 numeric variable     | Histogram           | Distribution, skewness, spread    | To understand shape of data            |
+| 1 numeric + 1 category | Boxplot             | Median, spread, outliers by group | To compare distributions across groups |
+| 2 numeric variables    | Scatter plot        | Relationship, correlation, trend  | To check if variables move together    |
+| Data over time         | Line plot           | Trend and changes over time       | For time series analysis               |
+| Categories only        | Bar chart           | Counts or averages                | To compare group sizes                 |
+| Many numeric variables | Correlation heatmap | Strength of relationships         | To decide what to analyze deeper       |
+
+WARNING: in both mean and median and mode (categorical) use if missing is random and < 5%
+for categorical imputation we can show with respect to target the density and see if it is did well and before we can also show the rel between the mode cat and target with the Missing and target
+we can also after imp show the var of mode before and after imp compared to the target
+
+for imp Missing is used if Missing has imp value for sure maybe in gym he doesn't know the workout
+# BONUS: in case you need the plot for your analysis:
+# here is a way of making it more general
+
+
+def automate_plot(df, variable, target):
+
+    fig = plt.figure()
+    ax = fig.add_subplot(111)
+
+    for category in df[variable].unique():
+        df[df[variable] == category][target].plot(kind="kde", ax=ax)
+
+    # add the legend
+    lines, labels = ax.get_legend_handles_labels()
+    labels = df[variable].unique()
+    ax.legend(lines, labels, loc="best")
+
+    plt.show()
+THIS IS FOR MISSING IMP TO SEE IF MISSING DISTRIBUTION RESPECT TO TARGET IS DIFF THAN OTHERS SO IT HAS A MEANING
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Method                           | Type        | When to Use                         | Pros                         | Risks                                   |
+| -------------------------------- | ----------- | ----------------------------------- | ---------------------------- | --------------------------------------- |
+| **Mean Imputation**              | Numeric     | Data ~ normally distributed         | Simple, fast                 | Reduces variance, distorts distribution |
+| **Median Imputation**            | Numeric     | Data skewed / has outliers          | Robust to outliers           | Still reduces variance                  |
+| **Arbitrary Value (e.g., -999)** | Numeric     | Want to clearly mark missing values | Keeps missing distinct       | May introduce artificial patterns       |
+| **Most Frequent (Mode)**         | Categorical | Missing completely at random        | Simple                       | Bias if dominant category               |
+| **Missing Category**             | Categorical | Missing itself is meaningful        | Preserves info               | Adds new level                          |
+| **Missing Indicator**            | Both        | Missingness may carry signal        | Model learns missing pattern | Needs to combine with imputation        |
+| **KNN Imputation**               | Numeric     | Data has structure/pattern          | Uses similarity              | Slow for large datasets                 |
+| **MICE**                         | Numeric     | High accuracy needed, complex data  | Accounts for uncertainty     | Computationally expensive               |
+
+
+| Situation                       | Use                      |
+| ------------------------------- | ------------------------ |
+| Small % missing, simple dataset | Mean / Median            |
+| Categorical feature             | Mode or Missing Category |
+| Missing might matter            | Add Missing Indicator    |
+| Patterned dataset               | KNN                      |
+| High-stakes / research          | MICE                     |
+
+before vs after plots for imputation
+
+| Situation                   | Best Plot                   | Why Use It                                     |
+| --------------------------- | --------------------------- | ---------------------------------------------- |
+| Numeric variable            | **Histogram (overlayed)**   | Compare distribution shape before vs after     |
+| Numeric variable            | **Density (KDE) plot**      | See smooth distribution changes                |
+| Numeric variable            | **Boxplot**                 | Compare median, spread, outliers               |
+| Numeric + Missing Indicator | **Boxplot by missing flag** | Check if missingness is systematic             |
+| Categorical variable        | **Bar chart**               | Compare frequency distribution before vs after |
+| Many numeric variables      | **Correlation heatmap**     | Check if relationships changed                 |
+
+
+For numeric imputation:
+Overlayed KDE plot (before vs after)
+Boxplot comparison
+Correlation heatmap (optional advanced)
+That shows:
+Distribution
+Spread
+Relationships
+Very strong analytical presentation.
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ALWAYS THE FOLLOWIGN STEPS SPLIT DATA TO TRAIN AND TEST
+THEN FIT ON TRAIN AND TRANFORM ON BOTH TRAIN AND TEST
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNING: ORDERED ORDINAL ENCODING OR EVEYTHING RERELATED TO TARGET DRAW THE REL RESPERCT THE TARGGET AFTER ENCODING SEE MONOTONIC AND WITH TEST TO SEE IF ALSO MONOTONIC IN TEST IF NO THEN IT ISNT GOOD
+> OHE FREQUENT CATEGORY = GROUP RARE LABEL + ONE HOT ENCODING
+| Method                         | Type of Feature            | When to Use                       | How It Works                                 | Pros                                        | Risks / Notes                                                           |
+| ------------------------------ | -------------------------- | --------------------------------- | -------------------------------------------- | ------------------------------------------- |--------------------------------------------
+| **One-Hot Encoding**           | Nominal                    | No natural order                  | Creates binary column for each category      | Simple, interpretable, no false ordering    | Can explode dimensions for high-card feat                    |
+| **Ordinal Encoding**           | Ordinal                    | Categories have natural order     | Assigns numeric values based on order        | Preserves order, simple                     | Misleads model if order doesn’t exist                                   |
+| **Count / Frequency Encoding** | Nominal / High-cardinality | Many categories                   | Replace each category with its frequency     | Compact, retains importance                 | Dominant categories may bias model                                      |
+| **Rare Label Grouping**        | Nominal / High-cardinality | Categories <5% of data            | Group rare labels into “Other”               | Reduces overfitting, dimensionality         | Lose fine-grained info                                                  |
+| **Ordering Labels by Target**  | Ordinal / Supervised       | Strong correlation with target    | Rank categories according to target value    | Preserves predictive signal                 | Must avoid data leakage; use only on training set                       |
+| **Mean Encoding**              | Supervised                 | Strong target relationship        | Replace category with mean target value      | Powerful for predictive tasks               | High leakage risk if applied incorrectly                                |
+| **WoE (Weight of Evidence)**   | Binary target              | Credit risk / logistic regression | Transform categories into log-odds of target | Continuous variable for logistic regression | Requires binning, careful calculation; 
+
+| Scenario                            | Recommended Encoding               |
+| ----------------------------------- | ---------------------------------- |
+| Nominal, small number of categories | One-Hot                            |
+| Ordinal                             | Ordinal Encoding                   |
+| Many categories                     | Count / Frequency Encoding         |
+| Many rare categories                | Rare Label Grouping                |
+| Strong target correlation           | Ordering by Target / Mean Encoding |
+| Binary target, credit risk          | WoE                                |
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+| Scaling Method                        | Where to Use                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Normalization (Min-Max Scaling)**   | Features with different ranges; data not normally distributed; neural networks, KNN |
+| **Standardization (Z-score Scaling)** | Features approximately Gaussian; SVM, linear regression                             |
+| **Robust Scaling**                    | Data contains many outliers                                                         |
+
+
+⚠️ Critical Exam Points
+
+IMPORTANT: Only scale features, not target labels (unless regression specifically requires it).
+
+Always fit scaler on training data only, then transform test/validation data:
+
+Don't: scaler.fit_transform(X_test)
+Do:    scaler.transform(X_test)
+
+Always check after scaling: min/max, mean/std, boxplots to ensure the transformation worked.
+
+| Situation                         | Best Plot          | Why Use It                       |
+| --------------------------------- | ------------------ | -------------------------------- |
+| Single numeric feature            | Histogram / KDE    | Check new range and distribution |
+| Multiple numeric features         | Boxplot            | Compare spread across features   |
+| Outliers                          | Boxplot            | See Robust Scaling effect        |
+| Multiple features & relationships | Pairplot / Scatter | Ensure relationships preserved   |
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Use plots to double-check:
+
+Numeric: histogram, KDE, boxplot
+
+Categorical: bar plot, value counts
+
+| Stage                           | Task / What to Show           | Type of Feature       | How to Check / Plot                                           | Purpose                                                          |
+| ------------------------------- | ----------------------------- | --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Before Imputation**           | Missing values count          | Numeric / Categorical | `df.isnull().sum()`, `df.isnull().mean()*100`                 | See how much data is missing per column                          |
+|                                 | Missing pattern               | Any                   | `sns.heatmap(df.isnull(), cbar=False)`                        | Identify systematic vs random missingness                        |
+|                                 | Distribution / skew           | Numeric               | `sns.histplot(df['col'], kde=True)`                           | Check for skew, outliers; decide mean vs median vs KNN/MICE      |
+|                                 | Boxplot                       | Numeric               | `sns.boxplot(x=df['col'])`                                    | Visualize outliers                                               |
+|                                 | Category frequency            | Categorical           | `df['col'].value_counts()`, `sns.countplot(x='col', data=df)` | Detect rare categories, dominant categories                      |
+|                                 | Cardinality                   | Categorical           | `df['col'].nunique()`                                         | Decide encoding strategy (One-Hot vs Frequency vs Rare)          |
+
+|                                 | Correlations                  | Numeric               | `sns.heatmap(df.corr(), annot=True, cmap='coolwarm')`         | Identify relationships for advanced imputations like KNN or MICE |
+| **Before Encoding**             | Missing values handled?       | Categorical           | Check for missing categories replaced / indicator added       | Ensure encoding won’t fail due to NaNs                           |
+|                                 | Category counts               | Categorical           | `value_counts()`, bar plots                                   | Decide One-Hot / Rare grouping / Target-based encoding           |
+|                                 | Cardinality                   | Categorical           | `nunique()`                                                   | High cardinality → frequency / target-based encoding             |
+|                                 | Target relation               | Categorical / Numeric | `groupby('cat')['target'].mean()` or bar plots                | Decide Mean Encoding / WoE / Ordering by Target                  |
+
+| **After Imputation & Encoding** | Verify numeric distributions  | Numeric               | Overlayed KDE (`sns.kdeplot`)                                 | Check how imputation affected distribution                       |
+|                                 | Compare boxplots              | Numeric               | Boxplots before vs after                                      | Ensure outliers not distorted or extreme values preserved        |
+|                                 | Check categorical frequencies | Categorical           | `countplot`                                                   | Verify rare labels handled, missing categories added             |
+|                                 | Check correlations            | Numeric               | `sns.heatmap(df.corr(), annot=True)`                          | Verify relationships preserved after imputation                  |
+|                                 | Check encoded data            | Categorical → numeric | `df.head()` or `df.info()`                                    | Ensure encoding correct: One-Hot, Ordinal, Mean, WoE, etc.       |

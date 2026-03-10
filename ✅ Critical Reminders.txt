@@ -1,0 +1,56 @@
+✅ Critical Reminders
+Always split early: Train/test before imputing or encoding
+Fit on train only: Imputer, encoder, scaler → transform test
+Visualize distributions before & after each imputation/encoding
+Overlayed KDE / boxplots help spot distortions or extreme changes
+Check categorical frequencies to verify rare labels and missing categories handled
+Document every step → makes workflow reproducible
+
+Before using mean or median show the dist of the column and decide if Gaussian or skewed
+
+===== DATA ANALYSIS PIPELINE – IMPUTATION & ENCODING =====
+
+1. Load & Initial Inspection
+- df.head() → Quick look at first rows
+- df.shape, df.columns → Know rows/columns
+- df.dtypes, df.info() → Identify numeric vs categorical
+
+2. Missing Values & Overview
+- df.isnull().sum(), df.isnull().mean()*100 → % missing
+- sns.heatmap(df.isnull(), cbar=False) → Detect systematic vs random missingness
+- df['col'].value_counts(), df['col'].nunique() → Check category frequency & cardinality
+- Numeric dist & outliers: sns.histplot(col, kde=True), sns.boxplot(col) → Skew, guide numeric imputation
+
+3. Data Visualization (Exploration)
+- Correlation heatmap: sns.heatmap(df.corr(), annot=True) → Identify relationships
+- Numeric variables: Histogram / KDE → Distribution & spread
+- Numeric + category: Boxplot → Compare medians & spread
+- 2 numeric variables: Scatter → Check correlation/trend
+- Categories only: Bar chart → Compare counts
+- Time series: Line plot → Trends
+
+4. Numeric Imputation
+- Apply: Mean / Median / Arbitrary / KNN / MICE → Fill missing values (fit on train only)
+- Verify: Overlayed Histogram / KDE / Boxplot → Compare before vs after
+- Optional: Correlation heatmap → Verify relationships preserved
+
+5. Categorical Imputation
+- Apply: Mode / Missing Category / Missing Indicator → Remove NaNs (fit train only)
+- Verify: Bar plot / value_counts() → Check rare/dominant categories handled
+
+6. Encoding
+- Encode: One-Hot / Ordinal / Frequency / Target / WoE → Make data model-ready (fit train only)
+- Handle rare labels: Group <5% into “Other” → Reduce overfitting
+- Target-based: Mean / Ordering / WoE → Capture predictive signal (train only)
+- Verify: df.head(), df.info(), bar plots → Check encoding, no NaNs, correct columns
+
+7. Feature Scaling (Optional)
+- Scale: Normalization / Standardization / RobustScaler → Prepare numeric features (fit train only)
+- Verify: Histogram / KDE / Boxplot → Ensure min/max, mean/std, distributions correct
+
+===== CRITICAL REMINDERS =====
+- Split data: Train/Test before imputing, encoding, scaling
+- Fit scalers / imputers / encoders only on train; transform test/validation
+- Always visualize before & after each step: KDE, Histogram, Boxplot, Bar plot, Heatmaps
+- Only scale features, not target (unless regression requires it)
+- Document every step → Makes workflow reproducible and reusable
