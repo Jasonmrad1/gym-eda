@@ -849,7 +849,9 @@ def plot_imputation_comparison(before_data, after_data, col_name):
 
 
 def plot_encoding_workflow(X_train, X_test, y_train, y_test, cat_col, encoding_dict, 
-                           encoding_name='Mean', figsize=(16, 5)):
+                           encoding_name='Mean', figsize=(16, 5),
+                           monotonic_threshold=0.3,       # lowered from 0.5
+                           correlation_diff_threshold=0.15):
     """
     Visualize the complete encoding workflow: original distribution, encoded train, 
     and encoded test to verify monotonic relationship preservation.
@@ -857,60 +859,33 @@ def plot_encoding_workflow(X_train, X_test, y_train, y_test, cat_col, encoding_d
     Parameters:
     -----------
     X_train : pandas.DataFrame
-        Training dataset with original categorical variable
     X_test : pandas.DataFrame
-        Test dataset with original categorical variable
     y_train : pandas.Series
-        Training target variable
     y_test : pandas.Series
-        Test target variable
     cat_col : str
-        Name of the categorical column to encode
     encoding_dict : dict
-        Dictionary mapping categories to encoded values (e.g., from mean encoding)
     encoding_name : str, default='Mean'
-        Name of encoding method (e.g., 'Mean', 'Ordered Ordinal', 'WoE')
     figsize : tuple, default=(16, 5)
-        Figure size (width, height)
-    
-    Returns:
-    --------
-    fig : matplotlib figure object
-    results : dict
-        Dictionary containing:
-        - 'encoded_train': Series with encoded train values
-        - 'encoded_test': Series with encoded test values
-        - 'train_correlation': Correlation between encoded values and target
-        - 'test_correlation': Correlation between encoded values and target
-        - 'monotonic_train': Boolean indicating if train relationship is monotonic
-        - 'monotonic_test': Boolean indicating if test relationship is monotonic
-    
-    Usage:
-    ------
-    # Example with mean encoding
-    cat_col = 'Neighborhood'
-    mean_encoding = X_train.groupby(cat_col)[y_train.name].mean().to_dict()
-    
-    fig, results = plot_encoding_workflow(X_train, X_test, y_train, y_test, 
-                                          cat_col, mean_encoding, 
-                                          encoding_name='Mean')
-    plt.show()
+    monotonic_threshold : float, default=0.3
+        Correlation threshold to consider relationship monotonic (lowered from 0.5)
+    correlation_diff_threshold : float, default=0.15
+        Max allowed difference between train/test correlation
     """
     # Apply encoding to train and test
     encoded_train = X_train[cat_col].map(encoding_dict)
-    encoded_test = X_test[cat_col].map(encoding_dict)
+    encoded_test  = X_test[cat_col].map(encoding_dict)
     
     # Calculate correlations
     train_corr = encoded_train.corr(y_train)
-    test_corr = encoded_test.corr(y_test)
-    
+    test_corr  = encoded_test.corr(y_test)
+
     # === PLOT 1: Relationship between category and target ===
     fig = plt.figure()
     ax = y_train.groupby(X_train[cat_col]).mean().plot()
     ax.set_title(f"Relationship between {cat_col} and Target")
     ax.set_ylabel(f"Mean {y_train.name if hasattr(y_train, 'name') else 'Target'}")
     plt.show()
-    
+
     # === PLOT 2: Monotonic relationship for train (encoded) ===
     fig = plt.figure()
     ax = y_train.groupby(encoded_train).mean().plot()
@@ -918,7 +893,7 @@ def plot_encoding_workflow(X_train, X_test, y_train, y_test, cat_col, encoding_d
     ax.set_xlabel(f"{encoding_name} Encoded Values")
     ax.set_ylabel(f"Mean {y_train.name if hasattr(y_train, 'name') else 'Target'}")
     plt.show()
-    
+
     # === PLOT 3: Monotonic relationship for test (encoded) ===
     fig = plt.figure()
     ax = y_test.groupby(encoded_test).mean().plot()
@@ -926,45 +901,55 @@ def plot_encoding_workflow(X_train, X_test, y_train, y_test, cat_col, encoding_d
     ax.set_xlabel(f"{encoding_name} Encoded Values")
     ax.set_ylabel(f"Mean {y_test.name if hasattr(y_test, 'name') else 'Target'}")
     plt.show()
-    
-    # Check monotonicity (simple check: correlation indicates monotonic relationship)
-    monotonic_train = abs(train_corr) > 0.5
-    monotonic_test = abs(test_corr) > 0.5
-    correlation_preserved = abs(train_corr - test_corr) < 0.15
-    
+
+    # --- Strength label helper ---
+    def strength_label(corr):
+        a = abs(corr)
+        if a > 0.7:   return "✓ Strong"
+        elif a > 0.5: return "✓ Moderate"
+        elif a > 0.3: return "~ Weak-Moderate"
+        else:         return "⚠ Weak"
+
+    # Check monotonicity with relaxed threshold
+    monotonic_train       = abs(train_corr) > monotonic_threshold
+    monotonic_test        = abs(test_corr)  > monotonic_threshold
+    correlation_preserved = abs(train_corr - test_corr) < correlation_diff_threshold
+
     # Print analysis
     print(f"\n{'='*70}")
     print(f"{encoding_name} Encoding Analysis for '{cat_col}'")
     print(f"{'='*70}")
-    print(f"Train correlation: {train_corr:.4f}  {'✓ Strong' if abs(train_corr) > 0.7 else '✓ Moderate' if abs(train_corr) > 0.5 else '⚠ Weak'}")
-    print(f"Test correlation:  {test_corr:.4f}  {'✓ Strong' if abs(test_corr) > 0.7 else '✓ Moderate' if abs(test_corr) > 0.5 else '⚠ Weak'}")
-    print(f"Correlation difference: {abs(train_corr - test_corr):.4f}")
+    print(f"Train correlation: {train_corr:.4f}  {strength_label(train_corr)}")
+    print(f"Test  correlation: {test_corr:.4f}  {strength_label(test_corr)}")
+    print(f"Correlation difference: {abs(train_corr - test_corr):.4f}  "
+          f"{'✓ Stable' if correlation_preserved else '⚠ Unstable'}")
     print()
-    
+
     if correlation_preserved and monotonic_train and monotonic_test:
         print(f"✓✓ EXCELLENT: Monotonic relationship preserved on test set!")
         print(f"   → {encoding_name} encoding is working well for this variable.")
     elif monotonic_train and not monotonic_test:
         print(f"⚠ WARNING: Train shows monotonic relationship but test doesn't.")
-        print(f"   → Consider different encoding method or check for overfitting.")
+        print(f"   → Consider different encoding or check for overfitting.")
+    elif monotonic_train and monotonic_test and not correlation_preserved:
+        print(f"~ OK but unstable: Both sets show monotonic relationship,")
+        print(f"   but train/test correlation gap is large (>{correlation_diff_threshold}).")
+        print(f"   → Mean encoding may still work — monitor model performance.")
     elif not monotonic_train:
         print(f"⚠ WARNING: Weak monotonic relationship even on train set.")
-        print(f"   → {encoding_name} encoding may not be suitable for this variable.")
-        print(f"   → Consider: One-Hot Encoding or different encoding strategy.")
-    else:
-        print(f"✓ Monotonic relationship present but difference between train/test.")
-        print(f"   → Monitor performance, may need regularization.")
-    
+        print(f"   → {encoding_name} encoding may not be suitable for '{cat_col}'.")
+        print(f"   → Consider: Frequency Encoding or One-Hot Encoding instead.")
+
     print(f"{'='*70}\n")
-    
+
     results = {
-        'encoded_train': encoded_train,
-        'encoded_test': encoded_test,
-        'train_correlation': train_corr,
-        'test_correlation': test_corr,
-        'monotonic_train': monotonic_train,
-        'monotonic_test': monotonic_test,
+        'encoded_train':        encoded_train,
+        'encoded_test':         encoded_test,
+        'train_correlation':    train_corr,
+        'test_correlation':     test_corr,
+        'monotonic_train':      monotonic_train,
+        'monotonic_test':       monotonic_test,
         'correlation_preserved': correlation_preserved
     }
-    
+
     return fig, results

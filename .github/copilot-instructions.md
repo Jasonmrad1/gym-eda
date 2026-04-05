@@ -21,23 +21,6 @@ from distribution_plotter import *
 ```
 
 ---
-
-## Visualization Columns Rule
-
-Some columns may be created only for data visualization (for example bins or grouped categories).
-
-These columns must **not remain in the dataset used for modeling**.
-
-Before performing the train-test split:
-
-* Remove all visualization-only columns from the dataframe.
-
-Example concept:
-
-```python
-df = df.drop(columns=visualization_columns, errors="ignore")
-```
-
 ---
 
 ## Train-Test Split
